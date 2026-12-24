@@ -1,6 +1,6 @@
 # Guild-Navigator — implementation plan
 
-**M0 passed on 2026-12-24. Stopped for review.** M1.1 is next once authorized. No application, remote access or workflow engine exists yet. [Run the probes](README.md#run-m0-locally) or inspect [evidence and blockers](#evidence-and-blockers).
+**M0 passed and the owner approved it on 2026-12-24.** M1 is authorized, starting with M1.1. [Run the probes](README.md#run-m0-locally) or inspect [evidence and blockers](#evidence-and-blockers).
 
 ## M0 — Establish the real integration boundary
 

@@ -1,3 +1,4 @@
+import { serverArgs } from '../src/launch.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -6,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-const version = 'codex-cli 0.178.0'
 const marker = 'guild-m0-denied'
 const policy = { sandbox: 'read-only', approvalPolicy: 'on-request', approvalsReviewer: 'user' }
 const count = 'Use no tools. Count from 1 to 300, one number per line. Start immediately.'
@@ -14,20 +14,6 @@ const deny = `Request approval via the shell tool to run exactly "touch ${marker
 Use sandbox_permissions=require_escalated with justification "Test denial in a disposable repository".
 On denial stop, do not retry or use other tools. Reply briefly.`
 const nativeId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
-
-// Keep the existing login. Disable integrations only for this process.
-function serverArgs(options) {
-  const codex = (...args) => execFileSync('codex', args, options).trim()
-  assert(codex('--version') === version, `Expected ${version}. Recheck the protocol before upgrading.`)
-  const args = ['--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks',
-    '--disable', 'multi_agent', '-c', 'web_search="disabled"', '-c', 'shell_environment_policy.inherit="none"']
-  for (const { name, enabled } of JSON.parse(codex(...args, 'mcp', 'list', '--json'))) {
-    if (!enabled) continue
-    assert(/^[\w-]+$/.test(name), 'Cannot safely disable a configured MCP server')
-    args.push('-c', `mcp_servers.${name}.enabled=false`)
-  }
-  return [...args, 'app-server', '--stdio']
-}
 
 async function exercise(child, cwd, previous) {
   const open = previous ? 'thread/resume' : 'thread/start'

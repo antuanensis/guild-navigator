@@ -1,6 +1,6 @@
 # Guild-Navigator — implementation plan
 
-**M0 passed and the owner approved it on 2026-12-24.** M1 is authorized, starting with M1.1. [Run the probes](README.md#run-m0-locally) or inspect [evidence and blockers](#evidence-and-blockers).
+**M0 passed and the owner approved it on 2026-12-24.** **M1 is active.** The Mac flow passed. Private HTTPS and the Android or iPad check remain open. [Run the probes](README.md#run-m0-locally) or inspect [evidence and blockers](#evidence-and-blockers).
 
 ## M0 — Establish the real integration boundary
 
@@ -14,14 +14,14 @@
 
 Goal: a useful private phone client for a single Codex session, with evidence and safe control.
 
-- [ ] M1.1 — Minimal application shell, durable store and server-side authorization; local project registration, validated canonical root and safe disposable worktree. No open shell endpoint. (R02, R04)
-- [ ] M1.2 — Native Codex adapter with session ID mapping, events, prompt, stop, permission requests and resume; persist acknowledged events and recovery state. Explicit capability and disconnected/unknown state. (R01, R04, R07)
-- [ ] M1.3 — Mobile-first Overview, project/session view and Inbox; readable stream, touch-friendly composer, pending approvals, stop and diff/test evidence. Desktop uses the same service. (R01, R02)
+- [x] M1.1 — Minimal application shell, durable store and server-side authorization; local project registration, validated canonical root and safe disposable worktree. No open shell endpoint. (R02, R04)
+- [x] M1.2 — Native Codex adapter with session ID mapping, events, prompt, stop, permission requests and resume; persist acknowledged events and recovery state. Explicit capability and disconnected/unknown state. (R01, R04, R07)
+- [x] M1.3 — Mobile-first Overview, project/session view and Inbox; readable stream, touch-friendly composer, pending approvals, stop and diff/test evidence. Desktop uses the same service. (R01, R02)
 - [ ] M1.4 — Private HTTPS on a tailnet with app authentication, origin/CSRF checks and allowlisted owner access. Verify an unauthorized client cannot read or execute anything; do not expose via Funnel. Document Mac sleep/network constraints. (R10)
-- [ ] M1.5 — Reconnect with cursor/replay, idempotent commands, stale approval rejection, safe recovery after service crash; show unresolved runs instead of blindly rerunning. (R01, R04, R05)
-- [ ] M1.6 — Real end-to-end demo and focused regression tests; make actual setup and run commands discoverable in README.
+- [x] M1.5 — Reconnect with cursor/replay, idempotent commands, stale approval rejection, safe recovery after service crash; show unresolved runs instead of blindly rerunning. (R01, R04, R05)
+- [x] M1.6 — Real end-to-end demo and focused regression tests; make actual setup and run commands discoverable in README.
 
-**Gate:** on iPhone, create a real task/session against a test repo, approve or deny a harmless request, follow actual code changes, interrupt/resume, refresh/reconnect and review a real diff and test result. Repeat from Mac. Demonstrate denial of unauthorized access. If phone or permissions are unavailable, gate remains open.
+**Gate:** on Android or iPad, create a real task/session against a test repo, approve or deny a harmless request, follow actual code changes, interrupt/resume, refresh/reconnect and review a real diff and test result. Repeat from Mac. Demonstrate denial of unauthorized access. If a physical device or permissions are unavailable, gate remains open.
 
 ## M2 — Tasks, worktrees, multiple harnesses (F02–F06, F08)
 
@@ -101,6 +101,13 @@ No automatic grants. Unknown requests fail closed. IDs and delta counts vary. Th
 
 1. **M1.1 first** — Register one canonical personal Git root, reject symlink escapes, allocate one disposable worktree and record its base SHA. One writer and one active turn. Start with authenticated loopback only. The Mac must stay awake and online.
 2. **Adapter** — Expose capabilities, start, resume by stored ID, prompt, stream, interrupt, answer and reconcile. Store session mapping, turn IDs, sequenced redacted events and command idempotency keys in SQLite. Bind approvals to owner, workspace, thread, turn, request, exact action and expiry. Reject stale or duplicate replies. On restart compare native history and Git state. Mark uncertainty explicitly and never replay ambiguous writes.
-3. **Manual M1 gate** — Put the authenticated service behind tailnet HTTPS only. On iPhone and Mac, verify anonymous reads, streams and commands fail, then reject a foreign-origin or missing-CSRF mutation. As owner, start a disposable task, disconnect midstream, reconnect from the last cursor and deny a marker write once. Replay the decision and verify rejection. Interrupt, resume, make a sandboxed test edit, compare displayed diff with `git diff` and verify the actual test exit code. Restart the service and check for duplicate launches.
+3. **Manual M1 gate** — Put the authenticated service behind tailnet HTTPS only. On Android or iPad and Mac, verify anonymous reads, streams and commands fail, then reject a foreign-origin or missing-CSRF mutation. As owner, start a disposable task, disconnect midstream, reconnect from the last cursor and deny a marker write once. Replay the decision and verify rejection. Interrupt, resume, make a sandboxed test edit, compare displayed diff with `git diff` and verify the actual test exit code. Restart the service and check for duplicate launches.
 
-No remaining M0 blocker. No phone, private HTTPS, positive grant, file-change approval, crash recovery or unauthorized Guild-Navigator client has been tested. Worktrees and read-only mode do not isolate host reads. Use a least-privilege account and keep untrusted repositories out of this setup.
+### M1 · 2026-12-24
+
+The owner approved M0 and selected Android or iPad for the physical-device gate. M1 uses one Mac, one registered Git root, one dedicated branch and worktree, and one native Codex thread. A new stdio child resumes that thread on follow-up. SQLite stores sequenced events, command receipts and the latest evidence. An interrupted service leaves active work unknown until an owner checks recovery. The only independent test action runs the fixed Node check.
+
+- `node --test test/session.test.mjs` passed 8 tests covering Git isolation, permissions, stale and duplicate commands, expiry, process exit, test freshness, HTTP authorization, CSRF, logout and stream replay. Tailnet headers were simulated.
+- `node spikes/m1.mjs` passed with Codex 0.178.0 on the Mac. Anonymous access failed. The fixture failed with exit 1, streamed, interrupted, resumed by native ID, declined the requested marker write, then changed 41 to 42 in the worktree only. Git showed the edit, tests exited 0 and SQLite recovered the same thread after restart.
+- Chromium checks at 360, 390, 820 and 1280 CSS pixels passed. A live three-client run exercised desktop launch, tablet interruption and resume, mobile reload and denial, and shared diff and exit evidence. The browser checks used local temporary scripts. These were emulations.
+- **Open M1.4** — Installed and launched the signed standalone Tailscale 1.106.7 app. Finish macOS network extension approval and personal sign-in. Verify [private access and the device flow](README.md#private-https-for-android-or-ipad) on real hardware. Positive grants were tested only with a simulated harness. Unsupported permission types fail closed. Keep M2 on hold.

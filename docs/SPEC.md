@@ -68,7 +68,7 @@ Authentication is required before remote access. Prefer private tailnet + explic
 
 ## Product validation
 
-- M1: start a real session from phone, observe streaming, approve/deny a safe test action, cancel and resume; refresh and reconnect without losing acknowledged events. Verify unauthorized requests are rejected and network access is private. Inspect real diff and observed test outcome.
+- M1: start a real session from Android or iPad and repeat on the Mac, observe streaming, approve/deny a safe test action, cancel and resume; refresh and reconnect without losing acknowledged events. Verify unauthorized requests are rejected and network access is private. Inspect real diff and observed test outcome.
 - M2: two agents run on separate tasks/worktrees while mobile switches between them; no cross-task mutation or silent duplicate run. Recover from host restart and show blocked/unknown correctly.
 - M3: one disposable PR intentionally fails CI, triggers exactly one authorized bounded repair, gets a new SHA and passes required checks, then reaches human review. Failure to fix escalates rather than looping forever.
 - M4+: custom workflows, handoffs and multiple hosts prove value with real tasks before generalizing further.

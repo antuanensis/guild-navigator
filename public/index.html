@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101412">
+  <title>Guild-Navigator</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="mark" viewBox="0 0 32 32"><path d="M16 1 30 24 16 31 2 24Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 9 8 14-8-4-8 4Z" fill="currentColor"/></symbol>
+    <symbol id="overview-icon" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="session-icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol>
+    <symbol id="inbox-icon" viewBox="0 0 24 24"><path d="M2 13 6 4h12l4 9v7H2zM2 13h6l2 3h4l2-3h6"/></symbol>
+    <symbol id="exit-icon" viewBox="0 0 24 24"><path d="M11 4H4v16h7m-1-8h11m-5-5 5 5-5 5"/></symbol>
+    <symbol id="send-icon" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  </svg>
+  <main id="login" hidden>
+    <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>Guild-Navigator</div>
+    <form id="unlock" class="panel">
+      <svg class="chart" viewBox="0 0 400 170" aria-hidden="true">
+        <defs>
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#304039"/></pattern>
+          <path id="contour" d="M-120 58Q-70-34 2-17T94-57Q121-95 181-58T311-85" fill="none" stroke="#476653"/>
+        </defs>
+        <rect width="400" height="170" fill="url(#grid)"/>
+        <g transform="translate(85 130)"><use href="#contour"/><use href="#contour" y="-10"/><use href="#contour" y="-20"/><use href="#contour" y="-30"/><use href="#contour" y="-40"/><use href="#contour" y="-50"/><use href="#contour" y="-60"/><use href="#contour" y="-70"/></g>
+        <path d="M0 158 85 115 148 132 200 85 301 104 400 32" stroke="#c1ef9d" stroke-dasharray="4 5" fill="none"/>
+        <g transform="translate(200 85)" stroke="#b5ed9c"><circle r="53" fill="#121c18"/><circle r="46" stroke-dasharray="1 5" fill="none"/><path d="M0-57v15M0 57V42M57 0H42M-57 0h15"/><path d="m22-30-10 38-34 22 10-38Z" fill="#35503e"/><path d="m22-30-10 38-24-16Z" fill="#b5ed9c"/><circle r="4" fill="#101412"/></g>
+      </svg>
+      <h1>Connect to your Mac</h1>
+      <p>Enter the owner key for this workspace.</p>
+      <label for="key">Owner key</label>
+      <input id="key" type="password" required autocomplete="current-password" maxlength="128">
+      <button class="primary">Sign in</button>
+    </form>
+  </main>
+
+  <div id="shell" hidden>
+    <header>
+      <div class="bar">
+        <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>Guild-Navigator</div>
+        <nav aria-label="Workspace">
+          <a href="#overview"><svg><use href="#overview-icon"/></svg>Overview</a>
+          <a href="#session"><svg><use href="#session-icon"/></svg>Session</a>
+          <a href="#inbox"><svg><use href="#inbox-icon"/></svg>Inbox<span id="badge" hidden></span></a>
+        </nav>
+        <div id="network" role="status">Connecting</div>
+        <button id="logout" class="icon" title="Sign out" aria-label="Sign out"><svg><use href="#exit-icon"/></svg></button>
+      </div>
+    </header>
+    <main id="workspace">
+      <p id="offline" class="warning" role="status" hidden></p>
+      <div class="title">
+        <div><small id="eyebrow"></small><h1 id="page"></h1></div>
+        <span class="status" id="status"></span>
+      </div>
+      <section id="overview" hidden>
+        <div class="panel project">
+          <small>Active project</small>
+          <h2 id="project"></h2>
+          <code id="branch"></code>
+          <p id="objective"></p>
+          <a href="#session" class="primary button" id="open"></a>
+        </div>
+        <div class="panel">
+          <small>Execution host</small>
+          <h2>Mac</h2>
+          <dl>
+            <dt>Access</dt><dd id="access"></dd>
+            <dt>Agent</dt><dd>Codex</dd>
+            <dt>Model</dt><dd id="model"></dd>
+            <dt>Last contact</dt><dd id="contact"></dd>
+          </dl>
+          <p>One session · Workspace writes · Tool network off</p>
+        </div>
+      </section>
+      <div id="columns">
+        <div id="activity">
+          <section class="panel" id="decision" hidden>
+            <small>Owner decision</small>
+            <h2>Run this command?</h2>
+            <p>Approval may allow access outside the sandbox. Review the exact command and directory.</p>
+            <pre id="command"></pre>
+            <code id="directory"></code>
+            <p id="expiry"></p>
+            <div class="actions"><button id="deny">Deny</button><button id="approve" class="primary">Approve once</button></div>
+          </section>
+          <section class="panel" id="problem" hidden>
+            <h2 id="problemTitle"></h2><p id="failure"></p>
+            <button id="recover" hidden>Check history and recover</button>
+          </section>
+          <section id="session" class="panel" hidden>
+            <details id="context"><summary id="contextLabel"></summary><dl id="metadata"></dl></details>
+            <div id="timeline" tabindex="0" aria-label="Session activity"></div>
+            <form id="composer">
+              <label for="prompt" id="promptLabel">Task for Codex</label>
+              <textarea rows="3" maxlength="8000" id="prompt" placeholder="Describe the change and how to verify it…" required></textarea>
+              <div class="actions">
+                <span id="hint"></span>
+                <button type="button" class="danger" id="stop" hidden>Stop</button>
+                <button id="send" class="primary"><span></span><svg aria-hidden="true"><use href="#send-icon"/></svg></button>
+              </div>
+            </form>
+          </section>
+          <section id="inbox" class="panel" hidden>
+            <h2>Latest activity</h2>
+            <div id="history"></div>
+          </section>
+        </div>
+        <section class="panel" id="evidence">
+          <small>Observed on the Mac</small>
+          <h2>Evidence</h2>
+          <dl>
+            <dt>Base</dt><dd><code id="base"></code></dd>
+            <dt>Head</dt><dd><code id="head"></code></dd>
+            <dt>Captured</dt><dd id="captured"></dd>
+          </dl>
+          <details id="changes">
+            <summary id="files"></summary>
+            <p id="partial" class="warning" hidden>Some content is hidden or truncated. Review locally.</p>
+            <pre id="diff" tabindex="0"></pre>
+          </details>
+          <div class="checks"><code>node --test</code><strong id="result"></strong></div>
+          <p id="checked"></p>
+          <div class="actions"><button id="refresh">Refresh diff</button><button id="test">Run tests</button></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <p id="notice" role="alert" hidden></p>
+  <noscript>Enable JavaScript to connect to your Mac.</noscript>
+</body>
+</html>

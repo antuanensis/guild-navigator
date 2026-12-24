@@ -5,7 +5,8 @@ const time = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute
 const titles = { overview: 'Overview', session: 'Session', inbox: 'Inbox' }
 const statuses = {
   ready: 'Ready', starting: 'Connecting', running: 'Running', finishing: 'Finishing', completed: 'Turn complete',
-  validating: 'Testing', checked: 'Checked', stopping: 'Stopping', interrupted: 'Interrupted',
+  validating: 'Testing', checked: 'Checked', inspecting: 'Capturing', inspected: 'Captured',
+  stopping: 'Stopping', interrupted: 'Interrupted',
   awaiting_input: 'Decision needed', failed: 'Failed', unknown: 'Unknown', reconciled: 'Recovered'
 }
 let state, stream, pending, last, timer, errorTimer, syncing, dirty
@@ -21,6 +22,8 @@ function lock() {
   stream = state = null
   online = false
   $('prompt').value = ''
+  $('image').removeAttribute('src')
+  $('zoom').removeAttribute('href')
   show('shell', false)
   show('login', true)
 }
@@ -129,7 +132,8 @@ function controls() {
   if (!state) return
   const blocked = !online || pending
   const ready = !blocked && !state.busy && state.status !== 'unknown'
-  for (const id of ['test', 'refresh', 'send']) $(id).disabled = !ready
+  for (const id of ['test', 'refresh', 'send', 'verify', 'feedback', 'artifact']) $(id).disabled = !ready
+  text('verify', state.status === 'inspecting' ? 'Capturing…' : 'Verify page')
   $('recover').disabled = blocked || state.busy
   const stopping = ['stopping','finishing'].includes(state.status)
   show('stop', state.busy)
@@ -187,10 +191,11 @@ function activity(page) {
       case 'expired': title = 'Request expired · denied'; break
       case 'unsupported': title = e.text; break
       case 'stop': title = 'Stop requested'; break
+      case 'preview': title = 'Browser check'; body = e.file; break
       case 'thread/resume': title = 'Resumed thread'; body = e.last && 'Previous turn · ' + e.last; break
       case 'settled':
         title = statuses[e.status]
-        body = e.test ? 'Test exit ' + (e.test.exit ?? 'unavailable') : e.error
+        body = e.test ? 'Test exit ' + (e.test.exit ?? 'unavailable') : e.error || e.preview?.file
         break
       default: continue
     }
@@ -226,6 +231,75 @@ function evidence() {
   $('result').className = test && !stale ? (test.exit === 0 ? 'pass' : 'fail') : ''
   text('checked', test ? 'Observed at ' + time(test.at) + ' · ' + test.head.slice(0, 10) :
     'Run the fixed Node check in this worktree.')
+}
+let viewport = 'mobile', after = false
+$('verifyPage').onsubmit = event => {
+  event.preventDefault()
+  const file = $('artifact').value
+  const artifact = state.evidence.artifacts.find(a => a.name === file)
+  if (artifact) act('preview', { file, hash: artifact.hash })
+}
+for (const name of ['mobile', 'desktop']) $(name).onclick = () => {
+  viewport = name
+  after = false
+  visual()
+}
+$('compare').onclick = () => { after = !after; visual() }
+$('image').onerror = () => notice('Screenshot unavailable. Refresh or sign in again.')
+$('feedback').onclick = () => {
+  const input = $('prompt')
+  if (!input.value) input.value = 'For ' + state.preview.file + ' at ' + viewport + ' size, '
+  location.hash = 'session'
+  render()
+  input.focus()
+}
+function visual() {
+  const { preview, previewStale } = state
+  const files = state.evidence?.artifacts || []
+  show('noHtml', !files.length)
+  show('verifyPage', files.length)
+  const select = $('artifact')
+  const names = files.map(a => a.name)
+  if (select.dataset.list !== names.join(',')) {
+    select.dataset.list = names.join(',')
+    const current = select.value || preview?.file
+    select.replaceChildren(...names.map(name => new Option(name, name)))
+    if (names.includes(current)) select.value = current
+  }
+  show('capture', preview)
+  show('report', preview)
+  if (!preview) return
+  if ($('report').dataset.run !== preview.run) {
+    $('report').dataset.run = preview.run
+    after = false
+    viewport = preview.views.find(v => v.errors.length)?.view || 'mobile'
+  }
+  const result = preview.views.find(v => v.view === viewport)
+  text('capturedFile', preview.file)
+  text('source', new Date(preview.at).toLocaleString() + ' · Chromium ' + preview.version +
+    ' · HEAD ' + preview.head.slice(0, 10) + ' · SHA-256 ' + preview.hash.slice(0, 12))
+  show('outdated', previewStale)
+  for (const v of preview.views) {
+    $(v.view).setAttribute('aria-pressed', String(v === result))
+    text(v.view, (v.view === 'mobile' ? 'Mobile' : 'Desktop') + (v.errors.length ? ' ⚠' : ''))
+  }
+  const labels = { skipped: 'No visible enabled button. Interaction skipped.', changed: 'Button changed visible text.',
+    unchanged: 'Button pressed. No visible text change.', failed: 'Button check failed.' }
+  text('interaction', labels[result.interaction])
+  const errors = $('errors')
+  errors.className = result.errors.length ? 'warning' : ''
+  errors.replaceChildren()
+  for (const issue of result.errors) entry(errors, issue.kind, issue.message)
+  if (!result.errors.length) text('errors', 'No browser errors recorded.')
+  const paired = ['changed','unchanged'].includes(result.interaction)
+  show('compare', paired)
+  text('compare', after ? 'Show before' : 'Show after')
+  text('stage', result.width + ' × ' + result.height + (paired ? (after ? ' · After' : ' · Before') : ''))
+  const url = '/api/preview/' + preview.run + '/' + viewport + (after ? '-after' : '') + '.png'
+  if ($('image').getAttribute('src') !== url) {
+    $('image').src = $('zoom').href = url
+    $('image').alt = preview.file + ' · ' + viewport + (after ? ' after press' : ' initial view')
+  }
 }
 function render() {
   if (!state) return
@@ -273,6 +347,7 @@ function render() {
   text('hint', state.busy ? statuses[status] : 'Workspace writes')
   activity(page)
   evidence()
+  visual()
   controls()
 }
 window.onhashchange = () => { render(); window.scrollTo(0, 0) }

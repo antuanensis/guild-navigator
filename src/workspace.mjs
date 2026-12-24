@@ -1,14 +1,18 @@
 import { execFileSync, spawn } from 'node:child_process'
-import { lstatSync, realpathSync, readFileSync, existsSync } from 'node:fs'
+import { lstatSync, realpathSync, readFileSync, existsSync, readdirSync, openSync, closeSync, fstatSync, readSync, constants } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 
 export const digest = value => createHash('sha256').update(value).digest('hex')
 
-export function redact(text) {
+function redactCredentials(text) {
   return text.replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*/gi, '[private key withheld]')
     .replace(/(?:authorization|cookie|password|passwd|secret|token|api[_-]?key|access[_-]?key|guild_key)["']?\s*[:=].*/gi, '[credential withheld]')
-    .replace(/(?:bearer\s+|gh[pousr]_|github_pat_|sk-|AKIA|xox[baprs]-)[\w./+=-]{8,}|\b[\w/+=-]{42,}|:\/\/[^/\s]+@/gi, '[redacted]')
+    .replace(/(?:bearer\s+|gh[pousr]_|github_pat_|sk-|AKIA|xox[baprs]-)[\w./+=-]{8,}|:\/\/[^/\s]+@/gi, '[redacted]')
+}
+
+export function redact(text) {
+  return redactCredentials(text).replace(/\b[\w/+=-]{42,}/g, '[redacted]')
 }
 
 function git(cwd, ...args) {
@@ -37,6 +41,27 @@ export function project(path) {
 
 const sensitive = /(^|\/)(\.env($|\.)|\.npmrc$|\.netrc$|\.ssh\/|\.aws\/|\.codex($|\/)|id_(rsa|ed25519)|credentials|secrets?\.)|\.(key|pem|p12|pfx)$/i
 const paths = text => text.split('\0').filter(Boolean)
+
+const htmlName = name => typeof name === 'string' && /^[a-z0-9][a-z0-9_.-]{0,90}\.html?$/i.test(name) &&
+  !sensitive.test(name) && redact(name) === name
+
+// Only root-level, single-link regular files. Chromium receives bytes, never a filesystem URL.
+export function readArtifact(w, name) {
+  if (!htmlName(name)) throw Error('Invalid artifact')
+  const file = join(w.path, name)
+  if (!lstatSync(file).isFile() || realpathSync(file) !== file) throw Error('Invalid artifact')
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const info = fstatSync(fd)
+    if (!info.isFile() || info.nlink !== 1 || info.size > 256 * 1024) throw Error('Invalid artifact')
+    const bytes = Buffer.alloc(info.size)
+    if (readSync(fd, bytes) !== info.size || fstatSync(fd).size !== info.size) throw Error('Artifact changed')
+    const html = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    if (html.includes('\0') || redactCredentials(html) !== html)
+      throw Error('Unsafe artifact')
+    return { html, hash: digest(bytes) }
+  } finally { closeSync(fd) }
+}
 
 export function createWorkspace(source, path) {
   if (lstatSync(path, { throwIfNoEntry: false })) throw Error('Workspace already exists')
@@ -93,7 +118,12 @@ export function observe(w) {
     }
   }
   const clean = redact(diff)
-  return { at: Date.now(), head, count: names.length,
+  const artifacts = []
+  for (const name of readdirSync(w.path).filter(htmlName).sort().slice(0, 32)) {
+    try { artifacts.push({ name, hash: readArtifact(w, name).hash }) }
+    catch { /* Omit unsafe or unreadable files. */ }
+  }
+  return { at: Date.now(), head, count: names.length, artifacts,
     diff: clean.slice(0, 64000), incomplete: incomplete || clean !== diff || clean.length > 64000 || diff.includes('Binary files '),
     fingerprint: digest(head + diff) }
 }

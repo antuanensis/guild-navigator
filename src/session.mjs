@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { project, createWorkspace, digest, observe, verify, runTests, redact } from './workspace.mjs'
+import { project, createWorkspace, digest, observe, verify, runTests, redact, readArtifact } from './workspace.mjs'
 import { connect, launch } from './codex.mjs'
+import { inspect } from './preview.mjs'
 
 export class Rejected extends Error {
   constructor(message, status = 409) {
@@ -45,6 +46,7 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
       CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY, workspace TEXT, state TEXT);
       CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, json TEXT);
       CREATE TABLE IF NOT EXISTS commands(id TEXT PRIMARY KEY, hash TEXT);
+      CREATE TABLE IF NOT EXISTS screenshots(run TEXT, view TEXT PRIMARY KEY, png BLOB);
       COMMIT;`)
     const row = db.prepare('SELECT * FROM session WHERE id=1').get()
     workspace = row ? JSON.parse(row.workspace) : createWorkspace(source, join(dir, 'worktree'))
@@ -65,12 +67,17 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
     throw e
   }
 
-  function save(type, detail = {}, patch = {}, command) {
+  function save(type, detail = {}, patch = {}, command, images) {
     const next = { ...state, ...patch }
     const event = { type, time: Date.now(), run: next.run, threadId: next.threadId, turnId: next.turnId, ...detail }
     db.exec('BEGIN IMMEDIATE')
     try {
       if (command) db.prepare('INSERT INTO commands VALUES(?,?)').run(command.id, command.hash)
+      if (images) {
+        db.exec('DELETE FROM screenshots')
+        const insert = db.prepare('INSERT INTO screenshots VALUES(?,?,?)')
+        for (const [view, png] of Object.entries(images)) insert.run(next.run, view, png)
+      }
       db.prepare('UPDATE session SET state=? WHERE id=1').run(JSON.stringify(next))
       const result = db.prepare('INSERT INTO events(json) VALUES(?)').run(JSON.stringify(event))
       db.exec('COMMIT')
@@ -98,7 +105,7 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
     save(type, detail, patch)
   }
 
-  function finish(status, error, test) {
+  function finish(status, error, { test, preview, images } = {}) {
     control = null
     let evidence
     try { evidence = observe(workspace) } catch {
@@ -107,7 +114,25 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
     }
     const patch = { busy: false, status, error, approval: null, pid: null, evidence }
     if (test) patch.test = test
-    save('settled', { status, error, test, head: evidence?.head, count: evidence?.count }, patch)
+    if (preview) patch.preview = preview
+    save('settled', { status, error, test, preview, head: evidence?.head, count: evidence?.count }, patch, null, images)
+  }
+
+  function checkPage(file, artifact, head) {
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
+    control = { stop: () => controller.abort() }
+    inspect(artifact.html, signal).then(({ version, views, images }) => {
+      signal.throwIfAborted()
+      const preview = { file, hash: artifact.hash, head, run: state.run, at: Date.now(), version, views }
+      const errors = views.some(v => v.errors.length)
+      finish(errors ? 'failed' : 'inspected', errors ? 'Review the browser errors below.' : undefined,
+        { preview, images })
+    }).catch(() => {
+      if (controller.signal.aborted) finish('interrupted')
+      else finish('failed', signal.aborted ? 'Browser verification timed out.' :
+        'Could not capture the page. Check the HTML and Chromium installation on the Mac.')
+    })
   }
 
   function command(input) {
@@ -139,7 +164,7 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
       control.answer(decision)
       return
     }
-    if (!['prompt', 'recover', 'test', 'refresh'].includes(action)) throw new Rejected('Invalid action', 400)
+    if (!['prompt', 'recover', 'test', 'refresh', 'preview'].includes(action)) throw new Rejected('Invalid action', 400)
     if (state.busy || control || alive(state.pid)) throw new Rejected('A process may still be active')
     if ((state.status === 'unknown') !== (action === 'recover')) throw new Rejected('Check recovery status')
     if (action === 'prompt' && (typeof text !== 'string' || !text.trim() || text.length > 8000 || redact(text) !== text))
@@ -148,6 +173,18 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
     try { evidence = observe(workspace) } catch { throw new Rejected('Check the workspace on the Mac') }
     if (action === 'refresh') {
       save('refresh', { head: evidence.head }, { evidence }, ticket)
+      return
+    }
+    if (action === 'preview') {
+      const { file, hash } = input
+      if (!evidence.artifacts.some(a => a.name === file && a.hash === hash))
+        throw new Rejected('Artifact unavailable or changed. Refresh first.')
+      let artifact
+      try { artifact = readArtifact(workspace, file) } catch { throw new Rejected('Artifact unavailable') }
+      if (hash !== artifact.hash) throw new Rejected('Artifact changed. Refresh first.')
+      save(action, { file, hash, head: evidence.head }, { run: randomUUID(), busy: true,
+        status: 'inspecting', error: null, pid: null, evidence }, ticket)
+      checkPage(file, artifact, evidence.head)
       return
     }
     const previous = state
@@ -163,7 +200,7 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
         child.once('error', () => {})
         child.once('close', (exit, signal) => {
           const result = { exit, signal, head: evidence.head, fingerprint: evidence.fingerprint, at: Date.now() }
-          finish(exit === 0 ? 'checked' : 'failed', signal ? 'Test stopped or timed out.' : undefined, result)
+          finish(exit === 0 ? 'checked' : 'failed', signal ? 'Test stopped or timed out.' : undefined, { test: result })
         })
         save('process', {}, { pid: child.pid })
       } else if (action === 'recover' && !state.threadId) {
@@ -185,13 +222,19 @@ export function openSession(root, { home = join(homedir(), '.guild-navigator'), 
     const events = db.prepare('SELECT seq,json FROM events ORDER BY seq DESC LIMIT 300').all()
       .reverse().map(({ seq, json }) => ({ seq, ...JSON.parse(json) }))
     const stale = state.test && (state.test.fingerprint !== state.evidence?.fingerprint || state.evidence?.incomplete)
-    return { ...session, stale, cursor, events, project: { name, branch, base, path } }
+    const { preview, evidence } = state
+    const previewStale = preview && (state.busy || preview.head !== evidence?.head ||
+      !evidence?.artifacts.some(a => a.name === preview.file && a.hash === preview.hash))
+    return { ...session, stale, previewStale, cursor, events, project: { name, branch, base, path } }
   }
 
+  function screenshot(run, view) {
+    return db.prepare('SELECT png FROM screenshots WHERE run=? AND view=?').get(run, view)?.png
+  }
   function replay(since) {
     return db.prepare('SELECT seq,json FROM events WHERE seq>? ORDER BY seq LIMIT 301').all(since)
   }
-  return { snapshot, command, changes, replay, close() {
+  return { snapshot, command, changes, replay, screenshot, close() {
     if (control) throw new Rejected('Still active')
     db.close()
   } }

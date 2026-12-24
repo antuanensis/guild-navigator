@@ -21,7 +21,7 @@ Non-goals for the first releases: replacing Codex/OpenCode, implementing LLM inf
 | F07 | Workflows | Execute versioned sequences of deterministic checks and agent steps, with gates, bounded retries, dependencies, explicit handoffs and user overrides. |
 | F08 | Agents | Select a harness/profile per task; expose available models/providers and supported operations without inventing parity. Show recorded usage when reported by the harness. |
 | F09 | Hosts | Show execution-host health and capabilities. Later register independent workers, with explicit trust, platform and project affinity. |
-| F10 | Previews | Later inspect safe browser previews, screenshots, artifacts and a read-only file browser. A general editor/terminal is optional and requires separate security design. |
+| F10 | Previews | In M1 inspect authenticated static HTML screenshots, browser errors and recorded interactions. Broader artifacts, live application previews and a read-only file browser come later. A general editor/terminal is optional and requires separate security design. |
 
 Phone navigation starts with Overview, Projects/Sessions and Inbox. Add Workflows and Agents as they become functional. No hidden critical actions or desktop-only acceptance gates. A session view has a persistent context header, readable activity timeline, prompt composer, stop button and clear approval state. Show summaries with expandable evidence instead of overwhelming the user with raw tokens. Support a narrow viewport (~390 CSS px), keyboard access and touch targets. Only expose controls backed by real capabilities.
 
@@ -66,9 +66,17 @@ Single self-hosted service, responsive React/TypeScript web client, Node/Fastify
 
 Authentication is required before remote access. Prefer private tailnet + explicit app-level session and server-side authorization. Restrict origins/CSRF; credentials never live in browser localStorage or logs. Validate registered roots and all derived paths, including symlinks; never build shell commands from arbitrary user text. Native agent sandbox and permission boundaries are mandatory for write execution. Do not promise worktree isolation is sufficient for hostile code. Disposable sandbox or dedicated OS account is required for untrusted repos, and corporate code is excluded from initial tests. No insecure fallback on missing auth or capability. Persist durable events/approval state, redact secrets and restrict log/artifact retention; back up data and test recovery before relying on it.
 
+## M1 visual verification
+
+The owner selects a self-contained HTML file from the registered worktree. Guild-Navigator independently renders the captured bytes in disposable sandboxed Chromium contexts at mobile and desktop sizes. The coding harness keeps its own sandbox. No remote URL input, application hosting, arbitrary test scripts or AI assessment.
+
+Record the Git head, artifact digest, time, browser version, viewport, screenshots, errors and whether pressing the first visible enabled button changed visible text. Distinguish skipped checks, errors, unchanged text and stale captures. A changed page or a clean render alone never implies acceptance. An owner can inspect evidence, send feedback in the session, and verify a revision.
+
+Only authenticated owners may read captures. Generated content must have no access to the owner session, service APIs, host files or network. Serve only inert image evidence to clients. Any future live preview needs separate origin and credential isolation, scoped access and egress controls.
+
 ## Product validation
 
-- M1: start a real session from Android or iPad and repeat on the Mac, observe streaming, approve/deny a safe test action, cancel and resume; refresh and reconnect without losing acknowledged events. Verify unauthorized requests are rejected and network access is private. Inspect real diff and observed test outcome.
+- M1: start a real session from Android or iPad and repeat on the Mac, observe streaming, approve/deny a safe test action, cancel and resume; refresh and reconnect without losing acknowledged events. Verify unauthorized requests are rejected and network access is private. Inspect real diff and observed test outcome. Review both visual captures, report a change and recheck the revision on the device.
 - M2: two agents run on separate tasks/worktrees while mobile switches between them; no cross-task mutation or silent duplicate run. Recover from host restart and show blocked/unknown correctly.
 - M3: one disposable PR intentionally fails CI, triggers exactly one authorized bounded repair, gets a new SHA and passes required checks, then reaches human review. Failure to fix escalates rather than looping forever.
 - M4+: custom workflows, handoffs and multiple hosts prove value with real tasks before generalizing further.

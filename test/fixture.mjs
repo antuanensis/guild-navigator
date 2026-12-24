@@ -42,7 +42,7 @@ export async function client(session, remote) {
     headers.cookie = response.headers.get('set-cookie').split(';')[0]
     headers['x-csrf-token'] = (await state()).csrf
   }
-  return { origin, headers, get, post, state, login, key, [Symbol.dispose]() {
+  return { server, origin, headers, get, post, state, login, key, [Symbol.dispose]() {
     server.close()
     server.closeAllConnections()
   } }

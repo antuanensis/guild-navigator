@@ -128,3 +128,21 @@ summary::marker { color:var(--accent) }
   .brand svg { width:22px }
   .status { font-size:12px; padding-inline:7px }
 }
+#visual { display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:24px; margin:18px 0 32px }
+#visual > div { min-width:0 }
+#artifact { display:block; font:inherit; width:100%; min-height:46px; padding:8px; margin:6px 0 12px; color:inherit; background:var(--bg); border:1px solid #49554d; border-radius:9px }
+#report { margin-top:18px; border-top:1px solid var(--edge) }
+#capturedFile { overflow-wrap:anywhere; margin-bottom:0 }
+#source,#errors { font-size:13px }
+#views { display:flex; gap:6px }
+#views button { flex:1; padding-inline:8px }
+#views [aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:#203224 }
+#feedback { margin-top:16px }
+#stage { font:13px ui-monospace,monospace }
+#zoom { display:block; margin-top:10px; cursor:zoom-in; border-radius:8px; padding:12px; background:var(--bg) }
+#image { display:block; max-width:100%; max-height:66dvh; margin:auto }
+#capture p { text-align:center; font-size:13px }
+@media (max-width:800px) {
+  #visual { grid-template-columns:minmax(0,1fr); gap:14px; margin:14px 0 }
+  #image { max-height:none }
+}

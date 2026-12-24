@@ -47,11 +47,14 @@ export function web(session, { key, origin, owner }) {
     try {
       const expected = origin || 'http://127.0.0.1:' + server.address().port
       const h = req.headers
-      if (h.host !== new URL(expected).host || (remote && h['tailscale-user-login'] !== owner) ||
-          (h.origin && h.origin !== expected) || h['sec-fetch-site'] === 'cross-site') return deny()
+      if (h.host !== new URL(expected).host || (remote && h['tailscale-user-login'] !== owner)) return deny()
       const url = new URL(req.url, expected)
       if (url.origin !== expected) return deny()
       const route = url.pathname
+      // Android links can arrive from another app. Only the public shell can be navigated to.
+      const navigation = req.method === 'GET' && req.url === '/' &&
+        h['sec-fetch-mode'] === 'navigate' && h['sec-fetch-dest'] === 'document'
+      if (!navigation && ((h.origin && h.origin !== expected) || h['sec-fetch-site'] === 'cross-site')) return deny()
       if (req.method === 'GET' && files.has(route)) {
         const [name, type] = files.get(route)
         const content = readFileSync(new URL('./public/' + name, import.meta.url))
@@ -95,6 +98,13 @@ export function web(session, { key, origin, owner }) {
       }
       if (req.method === 'GET' && route === '/api/state')
         return reply(200, { ...session.snapshot(), csrf, remote })
+      const image = /^\/api\/preview\/([a-f0-9-]{36})\/((?:mobile|desktop)(?:-after)?)\.png$/.exec(route)
+      if (req.method === 'GET' && image) {
+        const png = session.screenshot(image[1], image[2])
+        if (!png) return reply(404, { error: 'Capture unavailable' })
+        res.writeHead(200, { 'Content-Type': 'image/png' })
+        return res.end(png)
+      }
       if (req.method === 'GET' && route === '/api/events') {
         if (streams.size >= 24) return reply(429, { error: 'Too many streams' })
         const since = Number(h['last-event-id'] ?? url.searchParams.get('after') ?? 0)

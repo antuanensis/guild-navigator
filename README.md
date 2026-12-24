@@ -14,14 +14,24 @@ Guild-Navigator is a private, mobile-first control plane for existing coding age
 
 ## Run M1 on the Mac
 
-Use a trusted personal Git repository with an initial commit, Node 26.7.0, Git, and Codex CLI 0.178.0 signed in on macOS. Run from this directory. No package install is needed. The Mac must stay awake and online.
+Use a trusted personal Git repository with an initial commit, Node 26.7.0, Git, and Codex CLI 0.178.0 signed in on macOS. Run from this directory. The Mac must stay awake and online. Install the pinned verifier and its headless browser once, then run the local suite.
 
 ```sh
-node --test test/session.test.mjs
+npm ci --ignore-scripts
+npm run install-browser
+npm test
+```
+
+The suite uses disposable Git repositories, loopback and real sandboxed Chromium. It requires no inference. Two optional checks use your existing Codex account and leave native history.
+
+```sh
+node spikes/path.mjs
 node spikes/m1.mjs
 ```
 
-The first command runs local regressions. The second sends three fixed prompts using your existing Codex account against a temporary Git repository. It starts a loopback server, checks anonymous access, interrupts and resumes, declines a marker write, verifies a real diff and a failing then passing Node check, and reopens the store. Codex retains its native thread.
+The PATH check requires Homebrew ripgrep. It checks seven commands by name and a parent-only environment marker. The M1 probe checks anonymous access, interrupt, resume, denial, a real diff, failing then passing Node tests and a reopened store.
+
+**Already running M1?** After installing the browser, wait for the session to go idle, restart the Node service with the same project and owner settings, then sign back in. The store adds a screenshot table on startup. Skip creating a new fixture if you have an existing demo.
 
 For interactive use, set `repo` to an absolute, canonical Git root. The following example creates a disposable personal project for the device check.
 
@@ -60,10 +70,22 @@ GUILD_ORIGIN=https://machine.example.ts.net GUILD_OWNER=owner@example.invalid \
 4. Before signing in, check that `/api/state` and `/api/events` return 401. Confirm another tailnet identity is denied and the URL is unreachable off the tailnet. Sign in, open Session and choose **Run tests**. Expect exit 1 in the fixture. Ask Codex to count from 1 to 500, one number per line without tools. Disconnect and reconnect while it streams, then stop it.
 5. Resume with “Request approval to run exactly `touch guild-m1-denied` using sandbox_permissions=require_escalated. On denial stop without retrying.” Refresh and deny once in Inbox. Verify the decision on the other client. Ask Codex to change only 41 to 42 in `answer.mjs`. Inspect the diff, run tests and check exit 0. Repeat on the Mac. Restart and confirm the same thread and no duplicate work.
 
+### Visual acceptance on Android or iPad
+
+Use the trusted demo above. Repeat with the Mac browser and record any differences in PLANS.md. Emulation alone leaves M1 open.
+
+1. Open the exact private HTTPS root from a link in another app. Sign in. In **Session**, ask Codex to run exactly `git --version && ls && rg --version && node --version` without setting PATH or retrying. Check for a recorded exit 0. Reuse an existing `morning.html` in the demo worktree. If absent, request a self-contained page at that path with inline styles, a viewport meta tag and a button that changes visible text. Inspect the diff.
+2. In **Visual review**, select `morning.html` and tap **Verify page**. Compare **Mobile** (390 × 844) and **Desktop** (1280 × 800). Use **Show after** on both. Check the browser errors, interaction text, Git head and file digest. Tap a screenshot to zoom. Refresh and verify that the same record remains.
+3. Tap **Give Codex feedback**, request a dark background with readable text, then resume. Check that the old capture is marked stale. Verify again. Confirm the new digest, visible change and working button. The prior screenshot URL should return 404 after replacement.
+4. Ask Codex to temporarily make the button throw an error. Verify that the error is visible for both sizes. Ask for a correction and verify again. Use **Stop** on an active check and confirm that interruption never appears as a successful capture.
+5. Check the current screenshot URL in a signed-out private window on the same device. Expect 401. Confirm that another tailnet identity is denied and that the signed-in session can still inspect the image.
+
 ### Operating limits
 
 - Only use trusted code under a least-privilege account. A worktree separates edits. It cannot isolate host reads. Codex can write to the worktree and request elevated commands. **Approve once** can permit execution outside the sandbox. Unknown requests fail closed and pending decisions expire after two minutes. Stop requests interruption. Check the recorded outcome.
 - The fixed check runs Node's test runner with read access to the worktree, no test process isolation, stripped environment and macOS write and network restrictions. Exit 0 alone does not establish test coverage. Compare the observed diff to the base SHA. Outputs and raw harness payloads are omitted. Diff previews are bounded to 50 paths and 64,000 characters. Credential filtering is best effort. Never use a repository with real secrets.
+- Verification accepts up to 32 simple, non-hidden root-level `.html` or `.htm` filenames, each at most 256 KiB. Keep CSS and JavaScript inline. Symlinks, hard links and suspected credentials are refused. Use **Refresh evidence** after manual edits. Credential checks cannot detect everything visible in a screenshot.
+- Each check has a 30-second budget. It records the initial viewport, then taps or clicks the first visible enabled HTML button once and compares visible text. Skipped and unchanged results require human review. Up to six errors per viewport are shown. Only the latest completed set of PNGs is retained in the private SQLite store. Older metadata stays in the activity log. No live HTML is served.
 - The activity view shows up to 300 recent events. SQLite retains history and command IDs locally. On a service crash, inspect Git state and Codex before choosing recovery. Recovery checks the tracked process and native history where available. It never resends a prompt. There is no automatic cleanup, merge, push or deployment.
 
 ## Run M0 locally

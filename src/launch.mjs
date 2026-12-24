@@ -8,7 +8,8 @@ export function serverArgs(options) {
   const codex = (...args) => execFileSync('codex', args, options).trim()
   assert(codex('--version') === version, `Expected ${version}. Recheck the protocol before upgrading.`)
   const args = ['--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks',
-    '--disable', 'multi_agent', '-c', 'web_search="disabled"', '-c', 'shell_environment_policy.inherit="none"']
+    '--disable', 'multi_agent', '-c', 'web_search="disabled"', '-c', 'shell_environment_policy.inherit="none"',
+    '-c', 'shell_environment_policy.set.PATH="/usr/bin:/bin:/opt/homebrew/bin"']
   for (const { name, enabled } of JSON.parse(codex(...args, 'mcp', 'list', '--json'))) {
     if (!enabled) continue
     assert(/^[\w-]+$/.test(name), 'Cannot safely disable a configured MCP server')

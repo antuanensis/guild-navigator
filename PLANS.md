@@ -1,6 +1,6 @@
 # Guild-Navigator — implementation plan
 
-**M0 passed and the owner approved it on 2026-12-24.** **M1 is active.** The Mac flow passed. Private HTTPS and the Android or iPad check remain open. [Run the probes](README.md#run-m0-locally) or inspect [evidence and blockers](#evidence-and-blockers).
+**M0 passed and the owner approved it on 2026-12-24.** **M1 is active.** Android access through Tailscale and remote execution are partial evidence. The revised gate includes visual verification and feedback. [Run the probes](README.md#run-m0-locally) or inspect [evidence and blockers](#evidence-and-blockers).
 
 ## M0 — Establish the real integration boundary
 
@@ -10,9 +10,9 @@
 - [x] M0.4 — Probe installed OpenCode HTTP and ACP capabilities. Defer provider execution to M2.
 - [x] M0.5 — Select the M1 boundary and manual validation sequence below.
 
-## M1 — One real session, anywhere (F01–F05, F08–F09)
+## M1 — One real session, anywhere (F01–F05, F08–F10)
 
-Goal: a useful private phone client for a single Codex session, with evidence and safe control.
+Delegate a frontend task, implement it in one Codex session, verify it independently, inspect the result on mobile and send feedback.
 
 - [x] M1.1 — Minimal application shell, durable store and server-side authorization; local project registration, validated canonical root and safe disposable worktree. No open shell endpoint. (R02, R04)
 - [x] M1.2 — Native Codex adapter with session ID mapping, events, prompt, stop, permission requests and resume; persist acknowledged events and recovery state. Explicit capability and disconnected/unknown state. (R01, R04, R07)
@@ -20,8 +20,10 @@ Goal: a useful private phone client for a single Codex session, with evidence an
 - [ ] M1.4 — Private HTTPS on a tailnet with app authentication, origin/CSRF checks and allowlisted owner access. Verify an unauthorized client cannot read or execute anything; do not expose via Funnel. Document Mac sleep/network constraints. (R10)
 - [x] M1.5 — Reconnect with cursor/replay, idempotent commands, stale approval rejection, safe recovery after service crash; show unresolved runs instead of blindly rerunning. (R01, R04, R05)
 - [x] M1.6 — Real end-to-end demo and focused regression tests; make actual setup and run commands discoverable in README.
+- [x] M1.7 — Bring forward self-contained HTML verification from M5.4. Capture mobile and desktop screenshots, errors and a bounded interaction. Authenticate evidence, mark stale results and investigate preview isolation.
+- [ ] M1.8 — Exercise the feedback loop on real hardware. Cover PATH, cross-site navigation and access denial.
 
-**Gate:** on Android or iPad, create a real task/session against a test repo, approve or deny a harmless request, follow actual code changes, interrupt/resume, refresh/reconnect and review a real diff and test result. Repeat from Mac. Demonstrate denial of unauthorized access. If a physical device or permissions are unavailable, gate remains open.
+**Gate:** on Android or iPad, create a real task/session against a test repo, approve or deny a harmless request, follow actual code changes, interrupt/resume, refresh/reconnect and review a real diff and test result. Inspect both viewport captures and the interaction result, send a concrete revision, then verify the changed page again. Repeat from Mac. Demonstrate denial of unauthorized access including screenshots. If a physical device or permissions are unavailable, gate remains open.
 
 ## M2 — Tasks, worktrees, multiple harnesses (F02–F06, F08)
 
@@ -57,7 +59,7 @@ Goal: a useful private phone client for a single Codex session, with evidence an
 - [ ] M5.1 — Host registration, authenticated worker identity, capability/OS affinity, leases and reconciliation; Mac for Xcode, Linux for compatible projects. (R05, R12)
 - [ ] M5.2 — Reliable background startup, backups/restore, health and resource limits; demonstrate host loss without false completion. (R12)
 - [ ] M5.3 — Inbox notifications with minimal secret-safe content; validate iOS PWA support and actual notification delivery before promising it. (R01)
-- [ ] M5.4 — Safe artifact/file viewing and isolated app previews with access scope. (R02, R03)
+- [ ] M5.4 — Broader file viewing and isolated live application previews beyond the static HTML evidence in M1. (R02, R03)
 - [ ] M5.5 — Evaluate native iOS, terminal/editor, graph UI, GitHub webhooks and additional ACP adapters only against real usage gaps. (R03, R09, R11)
 
 **Gate:** route tasks to two explicitly trusted hosts with correct platform affinity, recover after a worker loss, review evidence from mobile. No public SaaS or auto-deploy scope implied.
@@ -68,7 +70,8 @@ Goal: a useful private phone client for a single Codex session, with evidence an
 |---|---|---|
 | Keep native harnesses | M0 | Codex App Server over child stdio first. OpenCode has separate permissions and recovery semantics. |
 | Build the owner service | M0 | Reuse session routing, cursor replay and bounded feedback patterns. Avoid third-party daemons, relay accounts, inherited permission defaults and IDE scope. |
-| One Mac and one process | M0 | Node 26.7.0 built-ins, SQLite, authenticated HTTP commands and SSE with a durable cursor. Start with responsive HTML and JS. No third-party runtime dependencies. |
+| One Mac and one process | M0 | Node 26.7.0 built-ins, SQLite, authenticated HTTP commands and SSE with a durable cursor. Start with responsive HTML and JS. The original core uses no third-party runtime dependencies. |
+| Independent visual verification | M1.7 | Playwright Core launches sandboxed, offline Chromium with a fresh profile. Only PNGs and bounded results reach the owner. Live hosting remains in M5.4. |
 | No automatic merge/deploy, no public exposure | Baseline safety constraint | Preserve human control and limit authority. |
 
 ## Evidence and blockers
@@ -105,9 +108,14 @@ No automatic grants. Unknown requests fail closed. IDs and delta counts vary. Th
 
 ### M1 · 2026-12-24
 
-The owner approved M0 and selected Android or iPad for the physical-device gate. M1 uses one Mac, one registered Git root, one dedicated branch and worktree, and one native Codex thread. A new stdio child resumes that thread on follow-up. SQLite stores sequenced events, command receipts and the latest evidence. An interrupted service leaves active work unknown until an owner checks recovery. The only independent test action runs the fixed Node check.
+The owner approved M0 and selected Android or iPad for the physical-device gate. M1 uses one Mac, one registered Git root, one dedicated branch and worktree, and one native Codex thread. A new stdio child resumes that thread on follow-up. SQLite stores sequenced events, command receipts and the latest evidence. An interrupted service leaves active work unknown until an owner checks recovery. Independent actions run the fixed Node check or verify one HTML artifact.
 
 - `node --test test/session.test.mjs` passed 8 tests covering Git isolation, permissions, stale and duplicate commands, expiry, process exit, test freshness, HTTP authorization, CSRF, logout and stream replay. Tailnet headers were simulated.
 - `node spikes/m1.mjs` passed with Codex 0.178.0 on the Mac. Anonymous access failed. The fixture failed with exit 1, streamed, interrupted, resumed by native ID, declined the requested marker write, then changed 41 to 42 in the worktree only. Git showed the edit, tests exited 0 and SQLite recovered the same thread after restart.
 - Chromium checks at 360, 390, 820 and 1280 CSS pixels passed. A live three-client run exercised desktop launch, tablet interruption and resume, mobile reload and denial, and shared diff and exit evidence. The browser checks used local temporary scripts. These were emulations.
-- **Open M1.4** — Installed and launched the signed standalone Tailscale 1.106.7 app. Finish macOS network extension approval and personal sign-in. Verify [private access and the device flow](README.md#private-https-for-android-or-ipad) on real hardware. Positive grants were tested only with a simulated harness. Unsupported permission types fail closed. Keep M2 on hold.
+- **Open M1.4** — Owner confirmed Android connectivity via Tailscale. Complete the [device flow](README.md#private-https-for-android-or-ipad), including access denial outside the owner account. Positive grants were tested only with a simulated harness. Unsupported permission types fail closed. Keep M2 on hold.
+- **Exit 127** — SQLite events 8–10 were Codex shell lookup failures. The shared launcher now explicitly sets `/usr/bin:/bin:/opt/homebrew/bin` with inheritance disabled. `node spikes/path.mjs` verified a native exit 0 for seven bare commands and an absent parent-only variable. All eight regression tests passed. The restarted service loaded the policy. The Android retry completed five commands successfully, though they explicitly set PATH. The independent probe tested bare commands.
+- **M1.7** — The Codex sandbox denied Playwright temp creation. A worktree temp directory still left Chromium unable to start. Navigator now owns verification. No Codex permissions changed. The [isolation review](docs/REFERENCES.md#m1-browser-verification) explains why authenticated images are the mobile preview.
+- **Regression evidence** — `npm test` passed 13 tests, including browser isolation, real cross-site navigation, authenticated PNGs, revision freshness, cancellation, script failures and restart. `node spikes/path.mjs` passed against live Codex with the pinned PATH and inheritance disabled. Both HTML files from the Android demo showed a button text change at both viewport sizes without recorded errors.
+- **Live feedback** — In a temporary 390px Chromium client a real Codex thread created a self-contained page, received feedback and changed the theme. Both verification runs captured both sizes. The old result became stale, the file digest changed and replacement removed the old PNGs. This was browser emulation.
+- **Next, M1.8** — Restart the updated service when idle. Complete [physical visual acceptance](README.md#visual-acceptance-on-android-or-ipad) and outstanding M1.4 checks. Do not start M2.

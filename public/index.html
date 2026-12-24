@@ -125,9 +125,39 @@
           </details>
           <div class="checks"><code>node --test</code><strong id="result"></strong></div>
           <p id="checked"></p>
-          <div class="actions"><button id="refresh">Refresh diff</button><button id="test">Run tests</button></div>
+          <div class="actions"><button id="refresh">Refresh evidence</button><button id="test">Run tests</button></div>
         </section>
       </div>
+      <section id="visual" class="panel" aria-labelledby="visualTitle">
+        <div>
+          <small>Offline Chromium</small>
+          <h2 id="visualTitle">Visual review</h2>
+          <p id="noHtml">Add a self-contained HTML page at the worktree root, then refresh evidence.</p>
+          <form id="verifyPage" hidden>
+            <label for="artifact">HTML file</label>
+            <select id="artifact"></select>
+            <button id="verify" class="primary">Verify page</button>
+            <p>Capture both sizes and press the first visible enabled button on each.</p>
+          </form>
+          <div id="report" hidden>
+            <h3 id="capturedFile"></h3>
+            <p id="source"></p>
+            <p id="outdated" class="warning" role="status" hidden>Previous capture. Verify again after changes.</p>
+            <div id="views" aria-label="Viewport" role="group">
+              <button id="mobile">Mobile</button>
+              <button id="desktop">Desktop</button>
+            </div>
+            <p id="interaction"></p>
+            <div id="errors" role="status"></div>
+            <button id="feedback">Give Codex feedback</button>
+          </div>
+        </div>
+        <div id="capture" hidden>
+          <div class="actions"><strong id="stage"></strong><button id="compare"></button></div>
+          <a id="zoom" target="_blank" rel="noopener noreferrer"><img id="image" alt=""></a>
+          <p>Open the screenshot to zoom. This is a recorded image.</p>
+        </div>
+      </section>
     </main>
   </div>
   <p id="notice" role="alert" hidden></p>

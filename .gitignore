@@ -1,0 +1,20 @@
+# Local secrets and runtime state
+.env
+.env.*
+!.env.example
+.station-local/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.log
+.worktrees/
+# Generated code/build outputs
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
